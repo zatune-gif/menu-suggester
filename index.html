@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>材料逆引き献立提案</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Hiragino Sans', 'Meiryo', sans-serif;
+      background: #f5f5f0;
+      color: #333;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #2d6a4f;
+      color: white;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+    header .emoji { font-size: 1.6rem; }
+    header p { font-size: 0.8rem; opacity: 0.8; margin-top: 2px; }
+
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .card h2 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #555;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Ingredient input */
+    .ingredient-input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .ingredient-input-row input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+
+    .ingredient-input-row input:focus {
+      outline: none;
+      border-color: #2d6a4f;
+    }
+
+    .ingredient-input-row button {
+      padding: 10px 16px;
+      background: #2d6a4f;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+
+    .ingredient-input-row button:hover { background: #1b4332; }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      min-height: 36px;
+    }
+
+    .chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #d8f3dc;
+      color: #1b4332;
+      border-radius: 99px;
+      padding: 5px 12px;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .chip button {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #2d6a4f;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .chip button:hover { color: #c0392b; }
+
+    .empty-hint {
+      color: #aaa;
+      font-size: 0.85rem;
+      align-self: center;
+    }
+
+    /* Options */
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .option-item label {
+      display: block;
+      font-size: 0.8rem;
+      color: #666;
+      margin-bottom: 4px;
+    }
+
+    .option-item select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: white;
+    }
+
+    .option-item select:focus {
+      outline: none;
+      border-color: #2d6a4f;
+    }
+
+    /* Submit */
+    #submitBtn {
+      width: 100%;
+      padding: 14px;
+      background: #2d6a4f;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    #submitBtn:hover:not(:disabled) { background: #1b4332; }
+    #submitBtn:disabled { background: #aaa; cursor: not-allowed; }
+
+    /* Results */
+    #resultsArea { display: none; }
+
+    .result-meta {
+      font-size: 0.85rem;
+      color: #888;
+      margin-bottom: 16px;
+    }
+
+    .result-meta span { color: #2d6a4f; font-weight: 700; }
+
+    .recipe-card {
+      border: 1px solid #e8e8e8;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 12px;
+      transition: box-shadow 0.15s;
+    }
+
+    .recipe-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.10); }
+
+    .recipe-card:last-child { margin-bottom: 0; }
+
+    .recipe-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .recipe-name {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #1b4332;
+    }
+
+    .recipe-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 2px 9px;
+      border-radius: 99px;
+      font-weight: 600;
+    }
+
+    .badge-genre {
+      background: #e8f5e9;
+      color: #2d6a4f;
+    }
+
+    .badge-time {
+      background: #fff3e0;
+      color: #e65100;
+    }
+
+    .badge-match {
+      background: #e3f2fd;
+      color: #1565c0;
+    }
+
+    .recipe-desc {
+      font-size: 0.88rem;
+      color: #666;
+      margin-bottom: 10px;
+    }
+
+    .recipe-section-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 5px;
+    }
+
+    .ingredient-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .ingredient-tag {
+      font-size: 0.82rem;
+      padding: 2px 9px;
+      border-radius: 99px;
+      background: #f0f0f0;
+      color: #444;
+    }
+
+    .ingredient-tag.matched {
+      background: #d8f3dc;
+      color: #1b4332;
+      font-weight: 600;
+    }
+
+    .ingredient-tag.missing {
+      background: #fce4ec;
+      color: #880e4f;
+    }
+
+    .recipe-steps {
+      padding-left: 0;
+      list-style: none;
+      counter-reset: step;
+    }
+
+    .recipe-steps li {
+      counter-increment: step;
+      display: flex;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: #444;
+      margin-bottom: 5px;
+      line-height: 1.5;
+    }
+
+    .recipe-steps li::before {
+      content: counter(step);
+      background: #2d6a4f;
+      color: white;
+      font-size: 0.75rem;
+      font-weight: 700;
+      min-width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+      flex-shrink: 0;
+    }
+
+    .no-results {
+      text-align: center;
+      padding: 40px 0;
+      color: #aaa;
+      font-size: 0.95rem;
+    }
+
+    .no-results p { margin-bottom: 8px; }
+
+    @media (max-width: 480px) {
+      .options-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="emoji">🍽️</span>
+  <div>
+    <h1>材料逆引き献立提案</h1>
+    <p>持っている食材から作れる料理を探そう</p>
+  </div>
+</header>
+
+<main>
+
+  <!-- Ingredient Input -->
+  <div class="card">
+    <h2>🥦 持っている食材を入力</h2>
+    <div class="ingredient-input-row">
+      <input type="text" id="ingredientInput" placeholder="例: 鶏もも肉、じゃがいも…" maxlength="30"
+        onkeydown="if(event.key==='Enter') addIngredient()">
+      <button onclick="addIngredient()">追加</button>
+    </div>
+    <div class="chips" id="chips">
+      <span class="empty-hint" id="emptyHint">食材を追加してください</span>
+    </div>
+  </div>
+
+  <!-- Options -->
+  <div class="card">
+    <h2>⚙️ 絞り込み</h2>
+    <div class="options-grid">
+      <div class="option-item">
+        <label>ジャンル</label>
+        <select id="genreSelect">
+          <option value="">すべて</option>
+          <option value="和食">和食</option>
+          <option value="洋食">洋食</option>
+          <option value="中華">中華</option>
+          <option value="アジア料理">アジア料理</option>
+        </select>
+      </div>
+      <div class="option-item">
+        <label>調理時間</label>
+        <select id="timeSelect">
+          <option value="">指定なし</option>
+          <option value="15">15分以内</option>
+          <option value="30">30分以内</option>
+          <option value="60">60分以内</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submit -->
+  <button id="submitBtn" onclick="search()">🍴 献立を探す</button>
+
+  <!-- Results -->
+  <div class="card" id="resultsArea">
+    <h2>📋 提案結果</h2>
+    <div class="result-meta" id="resultMeta"></div>
+    <div id="results"></div>
+  </div>
+
+</main>
+
+<script>
+  let recipes = [];
+  const ingredients = [];
+
+  // Load recipes.json
+  fetch('recipes.json')
+    .then(r => r.json())
+    .then(data => { recipes = data; })
+    .catch(() => { console.error('recipes.json の読み込みに失敗しました'); });
+
+  // ---- Ingredients ----
+  function addIngredient() {
+    const input = document.getElementById('ingredientInput');
+    const val = input.value.trim();
+    if (!val) return;
+    if (ingredients.includes(val)) { input.value = ''; return; }
+    if (ingredients.length >= 20) { alert('食材は20個まで追加できます。'); return; }
+    ingredients.push(val);
+    input.value = '';
+    renderChips();
+  }
+
+  function removeIngredient(idx) {
+    ingredients.splice(idx, 1);
+    renderChips();
+  }
+
+  function renderChips() {
+    const container = document.getElementById('chips');
+    container.innerHTML = '';
+    if (ingredients.length === 0) {
+      const hint = document.createElement('span');
+      hint.className = 'empty-hint';
+      hint.textContent = '食材を追加してください';
+      container.appendChild(hint);
+      return;
+    }
+    ingredients.forEach((name, i) => {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.innerHTML = `${esc(name)}<button onclick="removeIngredient(${i})" title="削除">✕</button>`;
+      container.appendChild(chip);
+    });
+  }
+
+  // ---- Matching (表記ゆれ対応) ----
+  function toHiragana(str) {
+    return str.replace(/[ァ-ヶ]/g, c =>
+      String.fromCharCode(c.charCodeAt(0) - 0x60)
+    );
+  }
+
+  function norm(str) {
+    return toHiragana(str.toLowerCase().trim());
+  }
+
+  // 同義語グループ：グループ内はすべて同一食材とみなす
+  const SYNONYM_GROUPS = [
+    ['鶏もも肉', '鶏むね肉', '鶏ひき肉', '鶏肉', 'とりにく', 'とり', 'チキン'],
+    ['豚バラ肉', '豚ロース肉', '豚ひき肉', '豚肉', 'ぶたにく', 'ぶた', 'ポーク'],
+    ['牛肉', 'ぎゅうにく', 'ぎゅう', 'ビーフ'],
+    ['合いびき肉', 'ひき肉', 'ひきにく', 'ミンチ', '挽き肉', '挽肉'],
+    ['じゃがいも', 'じゃが芋', 'ジャガイモ', 'ポテト', 'じゃが'],
+    ['にんじん', '人参', 'ニンジン'],
+    ['玉ねぎ', '玉葱', 'たまねぎ', 'タマネギ', 'オニオン'],
+    ['長ねぎ', '長葱', 'ねぎ', 'ネギ', '葱'],
+    ['生姜', 'しょうが', 'ショウガ', 'ジンジャー'],
+    ['にんにく', 'ニンニク', 'ガーリック', '大蒜'],
+    ['ナス', 'なす', '茄子', 'なすび'],
+    ['キャベツ', 'きゃべつ'],
+    ['白菜', 'はくさい', 'ハクサイ'],
+    ['ほうれん草', 'ほうれんそう', 'ホウレンソウ'],
+    ['小松菜', 'こまつな'],
+    ['ピーマン', 'ぴーまん'],
+    ['ブロッコリー', 'ぶろっこりー'],
+    ['きゅうり', 'キュウリ', '胡瓜'],
+    ['海老', 'えび', 'エビ', '蝦'],
+    ['醤油', 'しょうゆ', 'ショウユ'],
+    ['みりん', '味醂'],
+    ['酒', '料理酒', 'りょうりざけ', '日本酒'],
+    ['砂糖', 'さとう'],
+    ['塩', 'しお'],
+    ['ご飯', '白米', 'はくまい', 'ライス', 'こめ', '米'],
+    ['スパゲッティ', 'パスタ', 'スパゲティ'],
+    ['米麺', 'ビーフン', 'フォー', 'ライスヌードル'],
+    ['春雨', 'はるさめ'],
+    ['牛乳', 'ミルク'],
+    ['バター', 'ばたー'],
+    ['チーズ', 'ちーず'],
+    ['生クリーム', 'クリーム'],
+    ['ベーコン', 'べーこん'],
+    ['ウインナー', 'ウィンナー', 'ソーセージ'],
+    ['卵', 'たまご', '玉子'],
+    ['片栗粉', 'かたくりこ', 'でんぷん'],
+    ['小麦粉', 'こむぎこ', '薄力粉'],
+    ['ごま油', 'ごまあぶら', 'セサミオイル'],
+    ['オリーブオイル', 'オリーブ油'],
+    ['サラダ油', 'さらだゆ', '植物油'],
+    ['トマト缶', 'カットトマト', 'ホールトマト'],
+    ['ナンプラー', 'フィッシュソース'],
+    ['コチュジャン', 'こちゅじゃん'],
+    ['豆板醤', 'とうばんじゃん', 'トウバンジャン'],
+    ['オイスターソース', 'かきあぶら'],
+    ['ケチャップ', 'けちゃっぷ', 'トマトケチャップ'],
+    ['ウスターソース', 'ウスタソース'],
+    ['キムチ', 'きむち'],
+    ['ごま', '白ごま', '胡麻', '白胡麻'],
+    ['パン粉', 'ぱんこ'],
+    ['マッシュルーム', 'まっしゅるーむ'],
+    ['しめじ', 'シメジ'],
+    ['エリンギ', 'えりんぎ'],
+    ['バジル', 'ばじる'],
+    ['豆腐', 'とうふ', 'トーフ'],
+    ['白身魚', 'たら', 'タラ', 'さわら', 'サワラ'],
+  ];
+
+  // 正規化済みキー → グループindex のマップを事前構築
+  const normToGroup = new Map();
+  SYNONYM_GROUPS.forEach((group, idx) => {
+    group.forEach(term => normToGroup.set(norm(term), idx));
+  });
+
+  function getSynonyms(term) {
+    const idx = normToGroup.get(norm(term));
+    if (idx === undefined) return [norm(term)];
+    return SYNONYM_GROUPS[idx].map(norm);
+  }
+
+  function ingredientMatches(recipeIng, userIng) {
+    const rn = norm(recipeIng);
+    const un = norm(userIng);
+    if (rn.includes(un) || un.includes(rn)) return true;
+    const rSyns = getSynonyms(recipeIng);
+    const uSyns = getSynonyms(userIng);
+    return rSyns.some(r => uSyns.some(u => r.includes(u) || u.includes(r)));
+  }
+
+  // ---- Search ----
+  function search() {
+    if (ingredients.length === 0) { alert('食材を1つ以上追加してください。'); return; }
+
+    const genre = document.getElementById('genreSelect').value;
+    const maxTime = parseInt(document.getElementById('timeSelect').value) || Infinity;
+
+    // Filter and score
+    let results = recipes
+      .filter(r => !genre || r.genre === genre)
+      .filter(r => r.cookTime <= maxTime)
+      .map(r => {
+        const matched = r.ingredients.filter(ing =>
+          ingredients.some(ui => ingredientMatches(ing, ui))
+        );
+        const missing = r.ingredients.filter(ing =>
+          !ingredients.some(ui => ingredientMatches(ing, ui))
+        );
+        const score = matched.length / r.ingredients.length;
+        return { ...r, matched, missing, score };
+      })
+      .filter(r => r.matched.length > 0)
+      .sort((a, b) => b.score - a.score || a.missing.length - b.missing.length);
+
+    const area = document.getElementById('resultsArea');
+    const meta = document.getElementById('resultMeta');
+    const container = document.getElementById('results');
+    area.style.display = 'block';
+
+    if (results.length === 0) {
+      meta.innerHTML = '';
+      container.innerHTML = `
+        <div class="no-results">
+          <p>条件に合うレシピが見つかりませんでした。</p>
+          <p>食材を追加するか、絞り込み条件を変えてみてください。</p>
+        </div>`;
+      return;
+    }
+
+    meta.innerHTML = `<span>${results.length}件</span>のレシピが見つかりました`;
+    container.innerHTML = results.map(r => renderRecipe(r)).join('');
+    area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderRecipe(r) {
+    const pct = Math.round(r.score * 100);
+    const stepsHtml = r.steps.map(s => `<li>${esc(s)}</li>`).join('');
+    const ingredientsHtml = [
+      ...r.matched.map(i => `<span class="ingredient-tag matched">${esc(i)}</span>`),
+      ...r.missing.map(i => `<span class="ingredient-tag missing">${esc(i)}</span>`),
+    ].join('');
+
+    return `
+      <div class="recipe-card">
+        <div class="recipe-header">
+          <div class="recipe-name">${esc(r.name)}</div>
+        </div>
+        <div class="recipe-badges">
+          <span class="badge badge-genre">${esc(r.genre)}</span>
+          <span class="badge badge-time">⏱ ${r.cookTime}分</span>
+          <span class="badge badge-match">食材一致 ${pct}%</span>
+        </div>
+        <p class="recipe-desc" style="margin-top:8px">${esc(r.description)}</p>
+        <div class="recipe-section-title">使用食材</div>
+        <div class="ingredient-list">${ingredientsHtml}</div>
+        <div style="font-size:0.75rem;color:#aaa;margin-bottom:8px">
+          🟢 手持ち &nbsp; 🔴 追加で必要
+        </div>
+        <div class="recipe-section-title">作り方</div>
+        <ol class="recipe-steps">${stepsHtml}</ol>
+      </div>`;
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+
+</body>
+</html>
